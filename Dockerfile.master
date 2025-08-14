@@ -1,0 +1,35 @@
+# Revised Dockerfile.master with better dependencies and error handling
+FROM python:3.9-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy master node script
+COPY master_node.py .
+
+# Create output directory with proper permissions
+RUN mkdir -p /app/output && chmod 777 /app/output
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app
+
+# Expose the master port
+EXPOSE 5555
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import socket; sock=socket.socket(); sock.settimeout(1); result=sock.connect_ex(('localhost',5555)); sock.close(); exit(result)"
+
+# Default command
+CMD ["python", "master_node.py", "--url", "https://www.dlsu.edu.ph", "--time", "2", "--nodes", "3"]
